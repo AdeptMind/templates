@@ -1,3 +1,4 @@
+{{- if not .Values.argocd.enabled }}
 ---
 kind: workload
 name: {{ include "langfuse.worker.name" . }}
@@ -139,3 +140,4 @@ spec:
       ports: []
     replicaDirect: false
   supportDynamicTags: false
+{{- end }}

@@ -1,3 +1,4 @@
+{{- if not .Values.argocd.enabled }}
 ---
 kind: policy
 name: {{ include "langfuse.policy.name" . }}
@@ -18,3 +19,4 @@ targetLinks:
   {{- if eq .Values.objectStore.provider "gcp" }}
   - //secret/{{ .Values.objectStore.gcp.credentialsSecretName }}
   {{- end }}
+{{- end }}

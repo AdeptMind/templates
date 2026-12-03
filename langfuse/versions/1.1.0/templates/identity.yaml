@@ -1,3 +1,4 @@
+{{- if not .Values.argocd.enabled }}
 {{ include "langfuse.validate" . }}
 ---
 kind: identity
@@ -12,4 +13,5 @@ aws:
     - cpln-connector
     - aws::ReadOnlyAccess
     - {{ .Values.objectStore.aws.policyName | quote }}
+{{- end }}
 {{- end }}
