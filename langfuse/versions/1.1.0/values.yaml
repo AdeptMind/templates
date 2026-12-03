@@ -80,6 +80,14 @@ internalAccess:
 # Bundled plumbing: it serves Langfuse only and is unreachable from outside the
 # GVC — but the password is used AS-IS, so change it before installing.
 postgres:
+  # false under argocd.enabled: the bundled postgres subchart has no Argo CD
+  # support yet, so its resources would render in the non-operator cpln-helm
+  # format and fail to apply. Deploy Postgres as a companion Argo CD
+  # Application instead, using the standalone `postgres` template (3.4.1+,
+  # already Argo CD-capable) in this GVC, named `RELEASE_NAME-postgres` to
+  # match the hostname below, with a prerequisite credentials secret matching
+  # config.username/password/database here.
+  enabled: true
   image: postgres:18
   resources:
     minCpu: 250m
@@ -124,3 +132,11 @@ clickhouse:
     database: langfuse
   volumeset:
     capacity: 10 # initial capacity in GiB (minimum is 10)
+
+# Render Control Plane k8s-operator CRDs (cpln.io/v1) instead of `cpln helm`
+# manifests, so the chart can be deployed by Argo CD. Resources land in the
+# release namespace. See postgres.enabled above for the one piece this does
+# not cover yet.
+argocd:
+  enabled: false
+  org: ""

@@ -227,6 +227,18 @@ curl -X POST https://YOUR_LANGFUSE_ENDPOINT/api/public/traces \
 
 Or use a [Langfuse SDK](https://langfuse.com/docs/sdk/overview).
 
+## Argo CD
+
+Set `argocd.enabled: true` and `argocd.org` to deploy this chart from Argo CD instead of
+`cpln helm`: every resource renders as a `cpln.io/v1` CRD for the Control Plane k8s operator
+instead of the raw `cpln helm` format.
+
+The bundled Postgres has no Argo CD support yet, so set `postgres.enabled: false` and deploy
+it separately as a companion Argo CD Application using the standalone `postgres` template
+(3.4.1+, already Argo CD-capable), in this same GVC, named `RELEASE_NAME-postgres` to match
+the hostname Langfuse's web and worker containers connect to, with a prerequisite credentials
+secret matching the `username`/`password`/`database` set under `postgres.config` here.
+
 ## Important Notes
 
 - Create the auth secret **before** installing — a missing one leaves the web and worker workloads waiting on a secret that does not exist.

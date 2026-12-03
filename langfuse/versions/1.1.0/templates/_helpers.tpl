@@ -52,6 +52,183 @@
 {{- end }}
 
 
+{{/*
+ClickHouse first-boot startup script. Shared by secret-clickhouse-startup.yaml
+(plain-text payload) and its argocd- twin (b64enc'd payload) so the script is
+written once.
+*/}}
+{{- define "langfuse.clickhouse.startup.script" -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_DIR="/etc/clickhouse-server"
+LOG_DIR="/var/log/clickhouse-server"
+DATA_DIR="/var/lib/clickhouse"
+
+mkdir -p "$CONFIG_DIR" "$LOG_DIR" "$DATA_DIR"
+
+cat > "$CONFIG_DIR/config.xml" <<EOF
+<clickhouse>
+
+    <users_config>/etc/clickhouse-server/users.xml</users_config>
+
+    <logger>
+        <level>information</level>
+    </logger>
+
+    <tmp_path>/var/lib/clickhouse-tmp</tmp_path>
+
+    <max_bytes_to_merge_at_max_space_in_pool>1073741824</max_bytes_to_merge_at_max_space_in_pool>
+    <max_bytes_to_merge_at_min_space_in_pool>536870912</max_bytes_to_merge_at_min_space_in_pool>
+    <max_temporary_data_on_disk_size>21474836480</max_temporary_data_on_disk_size>
+
+    <tcp_port>9000</tcp_port>
+    <http_port>8123</http_port>
+
+    <listen_host>0.0.0.0</listen_host>
+    <listen_host>::</listen_host>
+
+    <display_name>langfuse-clickhouse</display_name>
+
+</clickhouse>
+EOF
+
+cat > "$CONFIG_DIR/users.xml" <<EOF
+<clickhouse>
+    <users>
+        <default>
+            <password>${CLICKHOUSE_PASSWORD}</password>
+            <profile>default</profile>
+            <quota>default</quota>
+        </default>
+    </users>
+
+    <profiles>
+        <default>
+            <max_memory_usage>10000000000</max_memory_usage>
+            <use_uncompressed_cache>0</use_uncompressed_cache>
+            <load_balancing>in_order</load_balancing>
+            <log_queries>1</log_queries>
+        </default>
+    </profiles>
+</clickhouse>
+EOF
+
+{{- if eq .Values.objectStore.provider "aws" }}
+mkdir -p /var/lib/clickhouse/disks/s3_disk_metadata
+mkdir -p /var/lib/clickhouse_cache/s3
+echo "1" > /var/lib/clickhouse/disks/s3_disk_metadata/format_version.txt
+{{- end }}
+
+clickhouse-server --config-file="$CONFIG_DIR/config.xml" &
+CH_PID=$!
+trap 'kill -TERM $CH_PID; wait $CH_PID' TERM INT
+
+echo "Waiting for ClickHouse to accept connections..."
+until clickhouse-client --user default --password "$CLICKHOUSE_PASSWORD" --query "SELECT 1" &>/dev/null; do
+    sleep 1
+done
+
+echo "Creating database ${CLICKHOUSE_DATABASE}..."
+clickhouse-client --user default --password "$CLICKHOUSE_PASSWORD" \
+    --query "CREATE DATABASE IF NOT EXISTS ${CLICKHOUSE_DATABASE} ENGINE = Atomic;"
+
+wait $CH_PID
+{{- end }}
+
+
+{{/*
+ClickHouse S3/GCS storage config. Shared by secret-clickhouse-storage.yaml
+(plain-text payload) and its argocd- twin (b64enc'd payload) so each is written once.
+*/}}
+{{- define "langfuse.clickhouse.storage.aws.config" -}}
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <s3_disk>
+                <type>s3</type>
+                <endpoint>https://{{ .Values.objectStore.aws.bucket }}.s3.{{ .Values.objectStore.aws.region }}.amazonaws.com/clickhouse/</endpoint>
+                <bucket>{{ .Values.objectStore.aws.bucket }}</bucket>
+                <region>{{ .Values.objectStore.aws.region }}</region>
+                <use_environment_credentials>1</use_environment_credentials>
+                <use_custom_access_role>1</use_custom_access_role>
+                <metadata_path>/var/lib/clickhouse/disks/s3_disk_metadata/</metadata_path>
+            </s3_disk>
+
+            <s3_cache_disk>
+                <type>cache</type>
+                <disk>s3_disk</disk>
+                <path>s3/</path>
+                <max_size>1Gi</max_size>
+            </s3_cache_disk>
+        </disks>
+
+        <policies>
+            <s3_main>
+                <volumes>
+                    <main>
+                        <disk>s3_cache_disk</disk>
+                    </main>
+                </volumes>
+            </s3_main>
+        </policies>
+    </storage_configuration>
+
+    <filesystem_cache>
+        <base_path>/var/lib/clickhouse_cache/</base_path>
+    </filesystem_cache>
+
+    <merge_tree>
+        <storage_policy>s3_main</storage_policy>
+    </merge_tree>
+</clickhouse>
+{{- end }}
+
+{{- define "langfuse.clickhouse.storage.gcp.config" -}}
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <gcs_disk>
+                <type>s3</type>
+                <endpoint>https://storage.googleapis.com/{{ .Values.objectStore.gcp.bucket }}/clickhouse/</endpoint>
+                <!-- Resolved from the container environment at startup, so the
+                     HMAC pair is never written into this config file. -->
+                <access_key_id from_env="GCS_ACCESS_KEY_ID"/>
+                <secret_access_key from_env="GCS_SECRET_ACCESS_KEY"/>
+                <bucket>{{ .Values.objectStore.gcp.bucket }}</bucket>
+                <metadata_path>/var/lib/clickhouse/disks/gcs_disk_metadata/</metadata_path>
+            </gcs_disk>
+
+            <gcs_cache_disk>
+                <type>cache</type>
+                <disk>gcs_disk</disk>
+                <path>gcs/</path>
+                <max_size>1Gi</max_size>
+            </gcs_cache_disk>
+        </disks>
+
+        <policies>
+            <gcs_main>
+                <volumes>
+                    <main>
+                        <disk>gcs_cache_disk</disk>
+                    </main>
+                </volumes>
+            </gcs_main>
+        </policies>
+    </storage_configuration>
+
+    <filesystem_cache>
+        <base_path>/var/lib/clickhouse_cache/</base_path>
+    </filesystem_cache>
+
+    <merge_tree>
+        <storage_policy>gcs_main</storage_policy>
+    </merge_tree>
+</clickhouse>
+{{- end }}
+
+
 {{/* Validation */}}
 
 {{- define "langfuse.validate" -}}

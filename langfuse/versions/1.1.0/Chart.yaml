@@ -7,7 +7,7 @@ appVersion: "3.225.2"
 
 annotations:
   created: "2026-05-29"
-  lastModified: "2026-08-17"
+  lastModified: "2026-12-03"
   category: "observability"
   createsGvc: false
 
@@ -18,3 +18,4 @@ dependencies:
   - name: postgres
     version: 3.2.1
     repository: "oci://ghcr.io/controlplane-com/templates"
+    condition: postgres.enabled

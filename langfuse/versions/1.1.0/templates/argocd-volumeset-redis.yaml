@@ -1,0 +1,18 @@
+{{- if .Values.argocd.enabled }}
+apiVersion: cpln.io/v1
+kind: volumeset
+metadata:
+  name: {{ include "langfuse.redis.volumeset.name" . }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # Argo prune would otherwise delete the volumeset, and the queue/cache data with it.
+    cpln.io/resource-policy: keep
+org: {{ required "argocd.org is required when argocd.enabled is true" .Values.argocd.org }}
+description: Redis volumeset
+tags: {{- include "langfuse.tags" . | nindent 4 }}
+gvc: {{ .Values.global.cpln.gvc }}
+spec:
+  fileSystemType: ext4
+  initialCapacity: {{ .Values.redis.volumeset.capacity }}
+  performanceClass: general-purpose-ssd
+{{- end }}
