@@ -274,6 +274,17 @@ compatibility fallbacks — the version bump IS the migration path.
 {{- if not .Values.langfuse.auth.organizationName -}}
   {{- fail "langfuse.auth.organizationName is required — it names the organization created for the first-run admin." -}}
 {{- end -}}
+{{- if .Values.langfuse.auth.customOidc.enabled -}}
+  {{- if not .Values.langfuse.auth.customOidc.name -}}
+    {{- fail "langfuse.auth.customOidc.name is required when customOidc.enabled is true — it labels the SSO button." -}}
+  {{- end -}}
+  {{- if not .Values.langfuse.auth.customOidc.issuer -}}
+    {{- fail "langfuse.auth.customOidc.issuer is required when customOidc.enabled is true." -}}
+  {{- end -}}
+  {{- if not .Values.langfuse.auth.customOidc.credentialsSecretName -}}
+    {{- fail "langfuse.auth.customOidc.credentialsSecretName is required when customOidc.enabled is true — it names the prerequisite dictionary secret holding clientId and clientSecret. Create the secret BEFORE installing." -}}
+  {{- end -}}
+{{- end -}}
 {{- end }}
 
 {{- define "langfuse.validateAccess" -}}

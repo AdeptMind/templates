@@ -66,6 +66,18 @@ langfuse:
     disableSignup: true
     organizationName: Langfuse # organization created for the first-run admin
 
+    # Optional custom OIDC SSO provider (NextAuth "custom" provider). Adds a
+    # "Sign in with <name>" button on the login page; email/password above
+    # keeps working alongside it.
+    customOidc:
+      enabled: false
+      name: "" # button label, e.g. "AdeptMind"
+      issuer: "" # OIDC issuer URL, e.g. https://argocd.tooling.adeptmind.app/api/dex
+      # REQUIRED PREREQUISITE SECRET when enabled — a `dictionary` secret holding
+      # clientId and clientSecret for an OIDC client already registered with your
+      # provider. Create it before installing.
+      credentialsSecretName: my-langfuse-oidc-credentials
+
 # ─── Access ───────────────────────────────────────────────────────────────────
 # Applies to the Langfuse web UI and public API. A firewall change takes up to
 # a couple of minutes to propagate.

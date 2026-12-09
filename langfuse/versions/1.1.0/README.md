@@ -149,6 +149,18 @@ langfuse:
     secretName: my-langfuse-auth # REQUIRED prerequisite secret — create it BEFORE installing
     disableSignup: true # false opens self-service registration to anyone who can reach the UI
     organizationName: Langfuse # organization created for the first-run admin
+
+    # Optional: adds a "Sign in with <name>" button (NextAuth custom OIDC
+    # provider) alongside email/password. Does NOT bypass disableSignup above —
+    # a brand new SSO user still needs to be invited from inside Langfuse first.
+    customOidc:
+      enabled: false
+      name: "" # button label, e.g. "AdeptMind"
+      issuer: "" # OIDC issuer URL
+      # REQUIRED PREREQUISITE SECRET when enabled — a `dictionary` secret
+      # holding clientId and clientSecret for an OIDC client already
+      # registered with your provider. Create it before installing.
+      credentialsSecretName: my-langfuse-oidc-credentials
 ```
 
 ### Access
@@ -247,6 +259,7 @@ secret matching the `username`/`password`/`database` set under `postgres.config`
 - Back up PostgreSQL: it holds users, projects, API keys, prompts and datasets. Enable snapshots on its volumeset. ClickHouse data already lives in your bucket, and Redis holds only the transient queue.
 - Serving Langfuse on your own domain requires `langfuse.publicUrl` (include the scheme). Auth redirects and the session cookie's Secure flag are derived from it; left empty, the auto-assigned platform endpoint is used.
 - Changing `publicAccess` or `internalAccess` takes up to a couple of minutes to propagate — re-test before concluding the knob did not work.
+- `langfuse.auth.customOidc`'s callback URL is `{your public endpoint}/api/auth/callback/custom` — register that exact URL as a redirect URI with your OIDC provider before enabling it, or the sign-in redirect fails.
 - The first `helm upgrade` after an install re-applies the bundled PostgreSQL, which briefly interrupts the app while it restarts.
 
 ## Links

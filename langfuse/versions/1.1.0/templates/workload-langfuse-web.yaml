@@ -88,6 +88,19 @@ spec:
           value: cpln://secret/{{ .Values.langfuse.auth.secretName }}.adminEmail
         - name: LANGFUSE_INIT_USER_PASSWORD
           value: cpln://secret/{{ .Values.langfuse.auth.secretName }}.adminPassword
+        # Custom OIDC SSO provider ("Sign in with <name>" button). Does not
+        # bypass AUTH_DISABLE_SIGNUP above — a brand new SSO user still needs
+        # to be invited from inside Langfuse first.
+        {{- if .Values.langfuse.auth.customOidc.enabled }}
+        - name: AUTH_CUSTOM_NAME
+          value: {{ .Values.langfuse.auth.customOidc.name | quote }}
+        - name: AUTH_CUSTOM_ISSUER
+          value: {{ .Values.langfuse.auth.customOidc.issuer | quote }}
+        - name: AUTH_CUSTOM_CLIENT_ID
+          value: cpln://secret/{{ .Values.langfuse.auth.customOidc.credentialsSecretName }}.clientId
+        - name: AUTH_CUSTOM_CLIENT_SECRET
+          value: cpln://secret/{{ .Values.langfuse.auth.customOidc.credentialsSecretName }}.clientSecret
+        {{- end }}
         # Object store (AWS)
         {{- if eq .Values.objectStore.provider "aws" }}
         - name: LANGFUSE_S3_EVENT_UPLOAD_BUCKET
